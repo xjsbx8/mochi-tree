@@ -3926,6 +3926,25 @@
       box-shadow: 0 10px 26px rgba(232, 180, 92, 0.46);
     }
 
+  /* Film controls share the town toolbar. No viewport crop or letterbox. */
+  #editorialCinemaBar { max-width:calc(100vw - 26px); box-sizing:border-box; }
+  #cinemaBarCollapsibleBody { min-width:0; overflow-x:auto; scrollbar-width:none; }
+  #cinemaBarCollapsibleBody::-webkit-scrollbar {display:none}
+  #cinemaBarCollapsibleBody > button, #cinemaBarCollapseBtn {flex-shrink:0}
+  #deliveryPlay {color:#ffe7bc; background:linear-gradient(125deg,#67332f,#3b242d);border:1px solid #ffc78266;}
+  #deliveryPlay span {font-size:11.5px;white-space:nowrap;letter-spacing:.04em;}
+  #deliveryPlay:hover {background:#8a3f38}
+  body.delivery-active > :not(#canvasContainer):not(#deliveryStage) {visibility:hidden!important;pointer-events:none!important;}
+  #deliveryStage {position:fixed;inset:0;max-height:none;max-width:none;width:100%;height:100%;margin:0;padding:0;border:none;background:transparent;color:#fff;overflow:hidden;touch-action:none;cursor:default!important;}
+  #deliveryStage::backdrop {background:transparent}
+  #deliveryStage button {position:absolute;display:flex;align-items:center;justify-content:center;cursor:pointer!important;border:1px solid #ffebbb66;color:#fff5de;box-shadow:0 3px 14px #0002;background:#081225b8;backdrop-filter:blur(12px);border-radius:999px;min-height:42px;font:500 14px system-ui;}
+  #deliveryStage button[hidden]{display:none}
+  #deliveryStage button:hover {background:#202f48e3}
+  #deliveryExit {width:42px;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top))}
+  #deliverySpark {top:74%;left:50%;transform:translateX(-50%);gap:9px;padding:0 20px;white-space:nowrap;}
+  #deliveryStage svg {width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round}
+  #deliveryProgress {position:absolute;left:0;bottom:0;width:100%;height:3px;transform-origin:left;background:linear-gradient(90deg,#e5a35c,#ffebb3)}
+  #deliveryStage button:focus-visible,#deliveryPlay:focus-visible{outline:2px solid #ffe8ae;outline-offset:-3px}
   </style>
 </head>
 <body class="studio-hud-open">
@@ -4454,9 +4473,18 @@
     </button>
   </div>
 
+  <dialog id="deliveryStage" aria-label="圣诞空投">
+    <button type="button" id="deliveryExit" aria-label="退出放映"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M19 5L5 19"/></svg></button>
+    <button type="button" id="deliverySpark" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1v6m0 10v6M1 12h6m10 0h6M4 4l4 4m8 8 4 4M4 20l4-4m8-8 4-4"/></svg><span>点亮烟花</span></button>
+    <div id="deliveryProgress" aria-hidden="true"></div>
+  </dialog>
   <!-- Top-Right Collapsible Spatial Cinema & Gameplay Bar -->
   <nav id="editorialCinemaBar" aria-label="Spatial Cinema Controls">
     <div id="cinemaBarCollapsibleBody">
+      <button type="button" id="deliveryPlay" class="cinema-pill-btn" aria-haspopup="dialog" aria-controls="deliveryStage" data-tip="圣诞空投 · 24 秒" data-tip-zh="圣诞空投 · 24 秒" data-tip-en="Gift flight · 24 s">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v9h16v-9M2 8h20v4H2zM12 8v13M12 8C1 8 5-3 12 8C19-3 23 8 12 8Z"/></svg>
+        <span>圣诞空投</span>
+      </button>
       <button type="button" id="realmMorphBtn" class="cinema-pill-btn cinema-wonder-accent" aria-label="Quantum Spatial Realm Morph" data-tip="量子奇境变形 · 切换失重冰晶幻境 / 黄金机械剧场 (Z)" data-tip-zh="量子奇境变形 · 失重冰晶幻境 / 黄金机械剧场 (Z)" data-tip-en="Quantum 3D Realm Morph · Zero-G Ice / Clockwork Theater (Z)">
         <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9.5" ry="4.2" transform="rotate(-28 12 12)"/><ellipse cx="12" cy="12" rx="9.5" ry="4.2" transform="rotate(28 12 12)"/><circle cx="12" cy="12" r="2.1"/></svg>
         <span id="realmMorphLabel" class="cinema-pill-label">奇境</span>
@@ -19872,8 +19900,8 @@ uniform vec3 uGlazeAddF;`
         }
       }
 
-      function triggerPolarFireworksShow() {
-        SoundEngine.unlockAndEnable();
+      function triggerPolarFireworksShow(story = false) {
+        if (story !== true) SoundEngine.unlockAndEnable();
         if (!state.villageEnabled) toggleRovaniemiVillage();
         state.fireworksShowActive = true;
         syncTownDirectorUI();
@@ -19891,7 +19919,7 @@ uniform vec3 uGlazeAddF;`
           { delay: 2.35, x: -1.4, z: -7.5, vy: 16.0, kind: 'mochi', palIdx: 1 }
         ];
         for (let i = 0; i < script.length; i++) {
-          fireworkQueue.push({ timer: script[i].delay, cfg: script[i] });
+          fireworkQueue.push({ story:story === true, timer: script[i].delay, cfg: script[i] });
         }
       }
 
@@ -20068,7 +20096,7 @@ uniform vec3 uGlazeAddF;`
             flightYaw = pState.yaw; flightPitch = pState.pitch; bankRoll = pState.roll;
           } else {
             const sSpeed = 0.26;
-            townRefs.skySleighAngle = (elapsed * sSpeed + 0.45) % (Math.PI * 2);
+            townRefs.skySleighAngle = deliveryStory.current ? .85 + deliveryStory.current.t * sSpeed : (elapsed * sSpeed + 0.45) % (Math.PI * 2);
             const sa = townRefs.skySleighAngle;
             const rx = 7.8 + Math.sin(sa * 2.0) * 1.15;
             const rz = 6.9 + Math.cos(sa * 2.0) * 0.95;
@@ -20104,6 +20132,7 @@ uniform vec3 uGlazeAddF;`
           if (hist.length > 0) {
             const tailBackX = sx - Math.sin(flightYaw) * 0.95;
             const tailBackZ = sz - Math.cos(flightYaw) * 0.95;
+            if (deliveryStory.current && deliveryStory.current.t<.05) for (const pt of hist) pt.set(tailBackX, sy-.18, tailBackZ);
             for (let k = hist.length - 1; k > 0; k--) {
               hist[k].lerp(hist[k - 1], Math.min(1, dt * 18.0));
               hist[k].y -= dt * 0.24;
@@ -21487,6 +21516,15 @@ uniform vec3 uGlazeAddF;`
       }
       syncTownDirectorUI();
 
+      function celebrateVerandaGift() {
+        if (townRefs.unboxNaiwa) {
+          townRefs.unboxNaiwa.hopVel = 3.5;
+          townRefs.unboxNaiwa.squishVel = -4.8;
+          townRefs.unboxNaiwa.pomVel += 11.0;
+        }
+        spawnTownHeartBurst(new THREE.Vector3(5.75, 1.48, -2.80), 12);
+        SoundEngine.playCarolStep();
+      }
       function handleTownLandmarkClick(rc) {
         const hits = rc.intersectObjects(townHitMeshes, false);
         if (hits.length === 0) return false;
@@ -21500,13 +21538,7 @@ uniform vec3 uGlazeAddF;`
           mActor.squishVel = -4.2;
         }
         if (act === 'unbox') {
-          if (townRefs.unboxNaiwa) {
-            townRefs.unboxNaiwa.hopVel = 3.5;
-            townRefs.unboxNaiwa.squishVel = -4.8;
-            townRefs.unboxNaiwa.pomVel += 11.0;
-          }
-          spawnTownHeartBurst(new THREE.Vector3(5.75, 1.48, -2.80), 12);
-          SoundEngine.playCarolStep();
+          celebrateVerandaGift();
           goToTownStop(8, false);
           return true;
         }
@@ -22024,10 +22056,13 @@ uniform vec3 uGlazeAddF;`
         }
       }
 
-      function dropSkySleighParachuteGift() {
-        if (sleighPilot.dropCooldown > 0 || !townRefs.skySleighGroup) return;
-        sleighPilot.dropCooldown = 0.32;
-        SoundEngine.unlockAndEnable();
+      function dropSkySleighParachuteGift(story = false) {
+        story = story === true && Boolean(deliveryStory.current);
+        if ((!story && sleighPilot.dropCooldown > 0) || !townRefs.skySleighGroup) return;
+        if (!story) {
+          sleighPilot.dropCooldown = 0.32;
+          SoundEngine.unlockAndEnable();
+        }
         SoundEngine.playFoley('bounce', 0.62);
 
         const pg = new THREE.Group();
@@ -22036,7 +22071,7 @@ uniform vec3 uGlazeAddF;`
 
         // Velvet-Ribboned 3D Gift Box
         const boxCols = [townMats.santaVelvetRed, townMats.vanSpruce, townMats.chaletTeal, townMats.crimsonCoat];
-        const boxMat = boxCols[activeParachuteGifts.length % boxCols.length];
+        const boxMat = boxCols[story ? 0 : activeParachuteGifts.length % boxCols.length];
         const boxMesh = new THREE.Mesh(createBevelBoxGeo(0.42, 0.38, 0.42, 0.04), boxMat);
         const ribA = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.40, 0.065), townMats.brushedBrass);
         const ribB = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.40, 0.44), townMats.brushedBrass);
@@ -22054,15 +22089,24 @@ uniform vec3 uGlazeAddF;`
           pg.add(new THREE.Mesh(new THREE.TubeGeometry(shroud, 2, 0.006, 5, false), townMats.brushedBrass));
         });
 
+        const lines = pg.children.slice(4);
+        if(story){
+          for(const dimensions of [[.432,.064,.432],[.074,.39,.432],[.432,.39,.074]]){
+            pg.add(new THREE.Mesh(new THREE.BoxGeometry(...dimensions),townMats.brushedBrass));
+          }
+        }
         worldPivot.add(pg);
-        activeParachuteGifts.push({
+        const parcel = {
+          story, lines, origin:story ? pg.position.clone() : null,
           group: pg, canopy,
           vx: Math.sin(sleighPilot.yaw) * sleighPilot.speed * 0.35,
           vz: Math.cos(sleighPilot.yaw) * sleighPilot.speed * 0.35,
           vy: -2.45,
-          phase: Math.random() * Math.PI * 2,
+          phase: story ? 4.78 : Math.random() * Math.PI * 2,
           landed: false, settleAge: 0
-        });
+        };
+        activeParachuteGifts.push(parcel);
+        return parcel;
       }
 
       function triggerJoyridePrimaryAction() {
@@ -22291,9 +22335,12 @@ uniform vec3 uGlazeAddF;`
         for (let gi = activeParachuteGifts.length - 1; gi >= 0; gi--) {
           const g = activeParachuteGifts[gi];
           if (!g.landed) {
+            if(g.story) deliveryStory.guide(g);
+            else {
             g.group.position.x += (g.vx + Math.sin(elapsed * 2.2 + g.phase) * 0.35) * dt;
             g.group.position.z += (g.vz + Math.cos(elapsed * 1.9 + g.phase) * 0.35) * dt;
             g.group.position.y += g.vy * dt;
+            }
             g.group.rotation.z = Math.sin(elapsed * 3.1 + g.phase) * 0.16;
             g.group.rotation.x = Math.cos(elapsed * 2.7 + g.phase) * 0.12;
 
@@ -22311,12 +22358,15 @@ uniform vec3 uGlazeAddF;`
             if (g.group.position.y <= landY) {
               g.group.position.y = landY;
               g.landed = true;
-              g.group.rotation.set(0, g.phase, 0);
+              g.group.rotation.set(0, g.story ? .45 : g.phase, 0);
               if (g.canopy) g.canopy.visible = false;
 
+              if(g.story) for(const line of g.lines) line.visible=false;
+              if(!g.story){
               state.giftsDeliveredCount += 1;
               syncTownDirectorUI();
 
+              }
               // Golden-Emerald Vertical Aurora Delivery Pillar + Joyful Mochi Hops + Celesta Triad!
               const beamMat = new THREE.MeshBasicMaterial({
                 color: hitLandmark ? 0x5effc8 : 0xffd978,
@@ -22326,7 +22376,7 @@ uniform vec3 uGlazeAddF;`
               const beamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.72, 9.5, 24, 1, true), beamMat);
               beamMesh.position.set(g.group.position.x, 4.75, g.group.position.z);
               worldPivot.add(beamMesh);
-              activeDeliveryBeams.push({ mesh: beamMesh, age: 0, life: 1.45 });
+              activeDeliveryBeams.push({ parcel:g, mesh: beamMesh, age: 0, life: 1.45 });
 
               spawnTownHeartBurst(g.group.position.clone().add(new THREE.Vector3(0, 0.7, 0)), 12);
               for (let mi = 0; mi < townOriginalMochiActors.length; mi++) {
@@ -22363,7 +22413,7 @@ uniform vec3 uGlazeAddF;`
           }
           const u = bm.age / bm.life;
           bm.mesh.scale.set(1.0 + u * 0.65, 1.0, 1.0 + u * 0.65);
-          bm.mesh.material.opacity = (1.0 - u) * 0.58;
+          bm.mesh.material.opacity = (1.0 - u) * 0.58 * (bm.parcel.story ? .06 : 1);
         }
       }
 
@@ -24406,7 +24456,7 @@ uniform vec3 uGlazeAddF;`
         if (townRefs.tramGroup) {
           const tramR = 3.96;
           const tramSpeed = 0.23; // rad/s -> ~0.91 m/s majestic miniature promenade pace
-          townRefs.tramAngle = (elapsed * tramSpeed + 0.35) % (Math.PI * 2);
+          townRefs.tramAngle = deliveryStory.current ? (deliveryStory.current.t - 12.6) * tramSpeed - .35 : (elapsed * tramSpeed + 0.35) % (Math.PI * 2);
           const ta = townRefs.tramAngle;
           const tx = Math.sin(ta) * tramR;
           const tz = Math.cos(ta) * tramR;
@@ -24608,7 +24658,7 @@ uniform vec3 uGlazeAddF;`
           [un.hop, un.hopVel]       = stepSpring(un.hop, un.hopVel, 0, 108, 7.0, dt);
 
           const loopDur = 5.6;
-          const lt = elapsed % loopDur;
+          const lt = (deliveryStory.current ? deliveryStory.current.t + 23.4 : elapsed) % loopDur;
 
           let targetBodyYaw = 0.0;
           let targetLeanX = 0.0;
@@ -24708,11 +24758,195 @@ uniform vec3 uGlazeAddF;`
         }
       }
 
+      // Christmas delivery. All cues run on the same clock as the existing town.
+      const deliveryStory = (() => {
+        const start = document.getElementById('deliveryPlay');
+        const stage = document.getElementById('deliveryStage');
+        const leave = document.getElementById('deliveryExit');
+        const burst = document.getElementById('deliverySpark');
+        const track = document.getElementById('deliveryProgress');
+        const lens = new THREE.PerspectiveCamera();
+        const vec = (x,y,z) => new THREE.Vector3(x,y,z);
+        const ease = x => { x = clamp(x,0,1); return x*x*(3-2*x); };
+        const ramp = (x,a,b) => ease((x-a)/(b-a));
+        let run = null;
+        function labels(){
+          const en = currentLang === 'en';
+          start.querySelector('span').textContent = en ? 'Gift flight' : '圣诞空投';
+          start.setAttribute('aria-label',en ? 'Play Christmas gift flight, 24 seconds' : '播放圣诞空投，24 秒');
+          stage.setAttribute('aria-label', start.getAttribute('aria-label'));
+          leave.setAttribute('aria-label', en ? 'Exit film' : '退出放映');
+          burst.querySelector('span').textContent = en ? 'Fireworks' : '点亮烟花';
+        }
+        const preserve = ['spatialMode','gatherActive','sitPovActive','focusedPhotoCard','townTourActive',
+          'strollActive','strollRideTram','strollRideSleigh','joyrideActive','snowglobeView','villageEnabled',
+          'quantumRealmIdx','atmoIdx','auroraWandActive','yaw','yawTarget','yawVel','yawSpringVel'];
+        function play(){
+          if(run || introCeremony.phase !== 'tree') return;
+          const original = {};
+          for (const k of preserve) original[k] = state[k];
+          run = { t:0, original, last:null, parcel:null, greeted:false, lit:false, encore:false,
+            exposure:renderer.toneMappingExposure, tones:[atmoTargets.aurA,atmoTargets.aurB,atmoTargets.aurC].map(c=>c.clone()) };
+          Object.assign(state,{spatialMode:'tree',gatherActive:false,sitPovActive:false,focusedPhotoCard:null,
+            townTourActive:false,strollActive:false,strollRideTram:false,strollRideSleigh:false,joyrideActive:false,
+            snowglobeView:false,villageEnabled:true,quantumRealmIdx:0,atmoIdx:0,auroraWandActive:false,
+            yaw:0,yawTarget:0,yawVel:0,yawSpringVel:0});
+      
+          applyTownLightingProfile(true);
+          labels();
+          track.style.transform='scaleX(0)';
+          burst.hidden=true;
+          document.body.classList.add('delivery-active');
+          stage.showModal();
+          leave.focus({preventScroll:true});
+        }
+        function stop(){
+          if(!run) return;
+          const done = run;
+          run = null;
+          // Never remove the visitor's own drops or dispose of shared materials.
+          const g = done.parcel;
+          if(g){
+            const i = activeParachuteGifts.indexOf(g);
+            if(i>=0) activeParachuteGifts.splice(i,1);
+            worldPivot.remove(g.group);
+            g.group.traverse(o=>{ if(o.geometry) o.geometry.dispose(); });
+            const b=activeDeliveryBeams.findIndex(v=>v.parcel===g);
+            if(b>=0){
+              const mesh=activeDeliveryBeams.splice(b,1)[0].mesh;
+              worldPivot.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();
+            }
+          }
+          for(let i=fireworkQueue.length-1;i>=0;i--) if(fireworkQueue[i].story) fireworkQueue.splice(i,1);
+          Object.assign(state,done.original);
+          worldPivot.rotation.y=state.yaw;
+          applyTownLightingProfile(state.villageEnabled);
+          [atmoTargets.aurA,atmoTargets.aurB,atmoTargets.aurC].forEach((c,i)=>c.copy(done.tones[i]));
+          renderer.toneMappingExposure=done.exposure;
+          document.body.classList.remove('delivery-active');
+          stage.close();
+          syncTownDirectorUI();
+          wakeUI();
+          start.focus({preventScroll:true});
+        }
+        // Keep the cinematic drop independent of joystick velocity, cooldown and frame rate.
+        function guide(g){
+          const age = run.t-1.8, s = clamp(age/3,0,1);
+          const a=g.origin, p=g.group.position;
+          p.set(lerp(a.x,6.25,s)+.115*Math.sin(s*2*Math.PI),
+                lerp(a.y,.24,s),
+                lerp(a.z,-1.33,s)+.11*Math.sin(s*3*Math.PI));
+          if(s>=1) p.y=.24;
+          const size=.05+.95*ramp(age,0,.40);
+          g.canopy.scale.setScalar(size);
+          for(const line of g.lines){
+            line.visible=age>.24 && s<1;
+            line.scale.set(size,1,size);
+          }
+        }
+        function ignite(){
+          if(!run || run.lit || run.t<15.42) return;
+          run.lit=true;
+      
+          if(document.activeElement===burst) leave.focus({preventScroll:true});
+          burst.hidden=true;
+          triggerPolarFireworksShow(true);
+        }
+        function step(){
+          if(!run) return;
+          const now=performance.now();
+          if(run.last!==null) run.t+=Math.min(.25,(now-run.last)/1000);
+          run.last=now;
+          const t=run.t;
+          if(t>=24){ stop();return; }
+          track.style.transform='scaleX('+(t/24)+')';
+          if(t>=1.8 && !run.parcel) run.parcel=dropSkySleighParachuteGift(true);
+          if(t>=221/30 && !run.greeted && run.parcel && run.parcel.landed){
+            run.greeted=true; celebrateVerandaGift();
+          }
+          if(!run.lit && t>=15.42){
+            if(t>=16.6) ignite();
+            else burst.hidden=false;
+          }
+          if(!run.encore && t>=20.267){run.encore=true;triggerPolarFireworksShow(true);}
+        }
+        // Move around the parcel on an arc, never through it. Lock onto its actual landing point.
+        function flight(t){
+          const sleigh=townRefs.skySleighGroup;
+          const u=ease(t/2.95), h=ramp(t,1.76,2.81);
+          const bearing=sleigh.rotation.y, az=bearing-1.02+.31*u, d=8.9-.95*u;
+          const pos=sleigh.position.clone().add(vec(d*Math.sin(az),.43+1.1*u,d*Math.cos(az)));
+          const look=sleigh.position.clone().add(vec(1.03*Math.sin(bearing),.39-.6*h,1.03*Math.cos(bearing)));
+          if(run.parcel){
+            const a=run.parcel.group.position;
+            const fall=ramp(t,2.86,5.17), orbit=ramp(t,1.8,3.8);
+            const delta=pos.clone().sub(a), end=vec(2.25*(1-fall)+.26,2.22*(1-fall)+.89,1.96+1.15*fall);
+            let startAz=Math.atan2(delta.x,delta.z);
+            if(startAz< -1) startAz+=Math.PI*2;
+            const angle=lerp(startAz,Math.atan2(end.x,end.z),orbit);
+            const r=lerp(Math.hypot(delta.x,delta.z),Math.hypot(end.x,end.z),orbit);
+            pos.copy(a).add(vec(Math.sin(angle)*r,lerp(delta.y,end.y,orbit),Math.cos(angle)*r));
+            look.lerp(a.clone().add(vec(0,.47+.35*fall,0)),ramp(t,1.8,2.767));
+          }
+          const tilt=ramp(t,5.03,6.83), v=ramp(t,5.9,8.75), back=ramp(t,7.77,8.9);
+          pos.lerp(vec(6.35-v*.8,1.57-v*.32+.63*back,.90-v*.63+1.6*back),tilt);
+          look.lerp(vec(5.63,1.26,-2.8),tilt);
+          return {pos,look,fov:54-2*tilt};
+        }
+        function view(){
+          const t=run.t;
+          const shot=flight(Math.min(t,8.9));
+          function blend(p,c,f,k){
+            shot.pos.lerp(p,k);shot.look.lerp(c,k);shot.fov=lerp(shot.fov,f,k);
+          }
+          if(t>8.25){
+            const sweep=ramp(t,8.25,10.65);
+            const theta=lerp(1.1,.23,ramp(t,8.1,11.2));
+            const dist=lerp(5.8,16.2,ramp(t,8.25,10.9));
+            blend(vec(dist*Math.sin(theta),2.1+3.1*sweep,dist*Math.cos(theta)),
+                  vec(0,4.1,0),53,sweep);
+          }
+          if(t>11.45){
+            const a=townRefs.tramGroup.position, beta=townRefs.tramAngle;
+            const p=ramp(t,12.6,14.6);
+            blend(vec(a.x+3.72*Math.sin(beta+.95-.36*p),1.13+.71*p,a.z+3.72*Math.cos(beta+1.02-.35*p)),
+                  vec(a.x,.93,a.z),53,ramp(t,11.45,12.7));
+          }
+          if(t>14.2){
+            const u=clamp((t-16.6)/7.4,0,1), angle=-.56+.9*u+.64*(1-ramp(t,14.85,16.60));
+            blend(vec(20*Math.sin(angle),9.3-3.4*u,20*Math.cos(angle)),
+                  vec(0,3.95+1.04*ease(2*u),0),54,ramp(t,14.2,15.88));
+          }
+          lens.aspect=camera.aspect;
+          lens.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(shot.fov/2))*Math.max(1,.5625/lens.aspect)));
+          lens.near=camera.near; lens.far=camera.far;
+          lens.position.copy(shot.pos);lens.lookAt(shot.look);
+          lens.updateProjectionMatrix();lens.updateMatrixWorld();
+          renderer.setRenderTarget(null);
+          renderer.toneMappingExposure=.63;
+          renderer.render(scene,lens);
+        }
+        start.addEventListener('click',e=>{ e.stopPropagation();play(); });
+        leave.addEventListener('click',stop);
+        stage.addEventListener('cancel',e=>{e.preventDefault();stop();});
+        burst.addEventListener('click',ignite);
+        document.addEventListener('visibilitychange',()=>{if(run)run.last=null;});
+        window.addEventListener('keydown',e=>{
+          if(!run || e.ctrlKey || e.metaKey || e.altKey) return;
+          e.stopImmediatePropagation();
+          if(e.key==='Escape'){ e.preventDefault();stop(); }
+          if(e.key.toLowerCase()==='p' && !burst.hidden){ e.preventDefault();ignite(); }
+        },true);
+        new MutationObserver(labels).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+        labels();
+        return {step,view,guide,labels,get current(){return run;}};
+      })();
       function animate() {
         requestAnimationFrame(animate);
         const _liveVp = getSafeViewportSize();
         if (_liveVp.w !== _syncedVpW || _liveVp.h !== _syncedVpH) { handleResize(); }
 
+        deliveryStory.step();
         const dt = Math.min(clock.getDelta(), 0.045);
         const elapsed = clock.elapsedTime;
 
@@ -24906,7 +25140,7 @@ uniform vec3 uGlazeAddF;`
           6.8 - state.bounciness * 2.4,
           dt
         );
-        worldPivot.rotation.y = state.yaw;
+        worldPivot.rotation.y = deliveryStory.current ? 0 : state.yaw;
 
         // =====================================================================
         // Multi-Order Mouse-Controlled Cantilever Tree Sway Physics!
@@ -25650,7 +25884,8 @@ uniform vec3 uGlazeAddF;`
           }
         }
 
-        renderSceneWithCinemaPostFX();
+        if(deliveryStory.current) deliveryStory.view();
+      else renderSceneWithCinemaPostFX();
 
         updateIntroAndBlessingStage(dt, elapsed);
         updateFogMirrorStage(dt);
